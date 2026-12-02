@@ -120,8 +120,9 @@ export MUJOCO_GL=egl
 
 # 4. Imitation learning (work area /content/mk7; train_bc.py runs with a python3 that has torch)
 python3 learning/pipeline3.py      # DAgger data collection (r0–r5) and training of pol_r0–pol_r4
-python3 learning/eval_r4.py        # evaluation of pol_r4 (its results are also training data for r5)
-python3 learning/r5.py             # training of the final policy pol_r5 and evaluation on unseen scenes
+python3 learning/eval_r4.py        # evaluation of pol_r4 (its results are also training data for r5; saved to /content/mk7/eval_r4)
+R5_CHECK_ONLY=1 python3 learning/r5.py   # checks the training data only (no training); added 2026-11-12, see "Correction to the reproduction steps"
+python3 learning/r5.py             # training of the final policy pol_r5 and evaluation on unseen scenes (reads eval_r4 as dagger_eval4)
 
 # 5. Filming with the student alone (to skip training, use the bundled policy/pol_r5.npz)
 #    REL and SEED below are the run used in the film.
@@ -161,6 +162,18 @@ Notes:
 - Font paths (`/usr/share/fonts/...`, `/content/fonts_mono`) assume the Colab layout.
 - The Japanese text kept in the code is part of the work: subtitles and on-screen elements of the Japanese film (`film/screens.json`, draft numbers 第N稿, the seal 定), the prompt given to Claude (`compose/composer.py`, translated in a comment there), test data, and the composition record `compose/run02/` (Claude's own output, kept as recorded).
 - Earlier versions of the film: v13 replaced only the orbit subtitle of v12 (`film/patch_v13.py`); the submitted v14 replaced only the text of the closing copyright screen (`film/patch_v14.py`) and was upscaled to 2560×1440; the submitted v15 added the course's opening and end titles (`film/assemble_v15.py`, 178.65 s).
+
+### Correction to the reproduction steps (fix written 2026-11-12, published 2026-12-02)
+
+One step used in the experiment was missing at publication (2026-10-05) and has been restored. Because it is a correction after the submission deadline, it was published after the course's final evaluation (2026-12-02). The trained policy (`policy/pol_r5.npz`), the earlier results (43/44, etc.) and the evaluation conditions (seeds, perturbations, number of scenes) are unchanged.
+
+- **The missing step**: in the experiment (2026-10-04), the notebook cell that started `r5.py` gave the record of the `eval_r4.py` evaluation, `/content/mk7/eval_r4`, the alias `dagger_eval4` (a symlink) before training. `train_bc.py` also uses failed episodes only from folders whose name contains "dagger", so this alias is needed. The published `r5.py` lacked this step: following the steps as written, `dagger_eval4` was not found and training ran without the additional data (`train_bc.py` skips missing folders silently).
+- **The fix** (`learning/r5.py`, `learning/train_bc.py`)
+  - Before training, `r5.py` creates the alias `dagger_eval4 → eval_r4`. If an alias already exists, it checks that it points to the right location; if a real folder exists, it checks that its contents match `eval_r4`.
+  - If any data are missing, it reports what is missing and which script makes it, and stops before training.
+  - With `R5_CHECK_ONLY=1` it only checks the data and does not train. `train_bc.py` gained `CHECK_ONLY=1`, which only checks loading (normal training is unchanged).
+- **Number of episodes**: the counts depend on the number of workers NW (= CPUs − 1): r0 has 4×NW, r1–r5 have 2×NW each and the evaluation 4×NW, 18×NW in total. The experiment used NW = 11, **198 episodes in total** (r0 44, r1–r5 22 each, dagger_eval4 44). 198 corresponds to that configuration (44 evaluation scenes); on a machine with a different number of CPUs the counts change, and `r5.py` checks that they are consistent for that machine.
+- **Reference values**: the training log of the experiment (`train_r5.log`) reads `episodes 198 / used(ok) 198`, with 294,153 training samples. These are reference values for the data saved at the time; whether regenerated data give the same values has not been checked.
 
 ## Rights
 

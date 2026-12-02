@@ -1,5 +1,5 @@
 # stage 1 learning: learns a small policy (3-layer fully connected) from training data (ring-coordinate features → teacher's action). Only successful episodes are used.
-import sys, glob, json, numpy as np, torch, torch.nn as nn
+import os, sys, glob, json, numpy as np
 d, out = sys.argv[1], sys.argv[2]; epochs = int(sys.argv[3]) if len(sys.argv) > 3 else 40
 eps, good = [], []
 for part in d.split(","):                                   # e.g. /content/bc_data2,/content/dagger1*3 (*3 = triple weight)
@@ -8,6 +8,9 @@ for part in d.split(","):                                   # e.g. /content/bc_d
     good += [e for e in E if len(e["X"]) and (bool(e["ok"]) or "dagger" in p)] * int(w)   # the intervention data are the teacher's actions, so failed episodes are used too
 print(f"episodes {len(eps)} / used(ok) {len(good)}", flush=True)
 nv = max(1, len(good)//10); tr_, va_ = (good[nv:], good[:nv]) if len(good) >= 10 else (good, good[:1])
+if os.environ.get("CHECK_ONLY") == "1":                    # added 2026-11-12: only checks loading, then exits (no training, nothing written)
+    print(f"check train_samples {sum(len(e['X']) for e in tr_)} failed_used {sum(1 for e in good if not bool(e['ok']))}", flush=True); sys.exit(0)
+import torch, torch.nn as nn                                # torch is not imported for the check alone
 cat = lambda L, k: np.concatenate([e[k] for e in L])
 Xt, At, Xv, Av = cat(tr_, "X"), cat(tr_, "A"), cat(va_, "X"), cat(va_, "A")
 mu, sd = Xt.mean(0), Xt.std(0) + 1e-6
